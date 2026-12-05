@@ -11,6 +11,7 @@ std::string askModel(const std::string& question) {
     body["model"] = "llama3.2:1b";
     body["prompt"] = question;
     body["stream"] = false;
+    body["system"] = "Answer in one or two short sentences.";
 
     auto res = client.Post("/api/generate", body.dump(), "application/json");
     

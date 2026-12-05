@@ -16,7 +16,6 @@ std::map<std::string, std::string> loadCommands() {
 	}
 
     std::string line;
-    
     std::map<std::string, std::string> result;
 
     while (std::getline(file, line)) {

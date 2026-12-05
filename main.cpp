@@ -3,64 +3,8 @@
 #include "platform.h"
 #include "commands.h"
 #include "model.h"
-
-
-void drawEye(int x, int y, bool closed);
-
-int main() {
-    InitWindow(600, 400, "VSA");
-    SetTargetFPS(60);
-
-    float timer = 0;
-    bool closed = false;
-    std::string input;
-    std::string answer;
-
-    while(!WindowShouldClose()) {
-
-        timer++;
-        if (!closed && timer >= GetRandomValue(3 * 60, 5 * 60)) {
-            closed = true;
-            timer = 0;
-        } else if (closed && timer >= 0.15 * 60) {
-            closed = false;
-            timer = 0;
-        }
-        
-        int symbol = GetCharPressed();
-        while(symbol != 0) {
-            input  += (char)symbol;
-            symbol = GetCharPressed();
-        }
-
-        if (IsKeyPressed(KEY_BACKSPACE) && !input.empty()) {
-            input.pop_back();
-        }
-        if (IsKeyPressed(KEY_ENTER) && !input.empty()) {
-            if (runCommand(input) == false) {
-                answer = askModel(input);
-            } else {
-                answer = "Done";
-            }
-            input.clear();
-        }
-        
-
-        BeginDrawing();
-        ClearBackground(BLACK);
-
-        drawEye(GetScreenWidth() / 2 - 100, GetScreenHeight() / 2, closed);
-        drawEye(GetScreenWidth() / 2 + 100, GetScreenHeight() / 2, closed);
-
-        DrawText(input.c_str(), GetScreenWidth() / 2 - 100, GetScreenHeight() / 2 + 100, 10, WHITE);
-        DrawText(answer.c_str(), GetScreenWidth() / 2 - 100, GetScreenHeight() / 2 + 150, 10, YELLOW);
-
-        EndDrawing();
-    }
-
-    CloseWindow();
-    return 0;
-}
+#include <iostream>
+#include <sstream>
 
 void drawEye(int x, int y, bool closed) {
     int eyeSize = 50;
@@ -82,3 +26,103 @@ void drawEye(int x, int y, bool closed) {
         DrawRectangle(x - 50, y, 100, 15, DARKGRAY);
     }
 }
+
+std::string wrapText(const std::string& text, int fontSize, int maxWidth) {
+    std::istringstream stream(text);
+    std::string word, line, result;
+
+    while (stream >> word) {
+        std::string candidate;
+        if (line.empty()) {
+            candidate = word;
+        } else {
+            candidate = line + " " + word;
+        }
+
+        if (MeasureText(candidate.c_str(), fontSize) > maxWidth && !line.empty()) {
+            result += line + '\n';
+            line = word;
+        } else {
+            line = candidate;
+        }
+    }
+    return result + line;
+}
+
+int main() {
+    InitWindow(600, 400, "VSA");
+    SetTargetFPS(60);
+
+    float timer = 0;
+    bool closed = false;
+    std::string input;
+    std::string answer;
+    float scroll = 0;
+    int fontSize = 20;
+    Vector2 size = MeasureTextEx(GetFontDefault(), answer.c_str(), fontSize, fontSize / 10);
+    float maxYOffset = size.y - 70;
+
+    while(!WindowShouldClose()) {
+
+        timer++;
+        scroll += GetMouseWheelMove() * 10;
+
+        if (!closed && timer >= GetRandomValue(3 * 60, 5 * 60)) {
+            closed = true;
+            timer = 0;
+        } else if (closed && timer >= 0.15 * 60) {
+            closed = false;
+            timer = 0;
+        }
+        
+        int symbol = GetCharPressed();
+        while(symbol != 0) {
+            input  += (char)symbol;
+            symbol = GetCharPressed();
+        }
+
+        if (IsKeyPressed(KEY_BACKSPACE) && !input.empty()) {
+            input.pop_back();
+        }
+
+        if (IsKeyPressed(KEY_ENTER) && !input.empty()) {
+            if (runCommand(input) == false) {
+                answer = wrapText(askModel(input), fontSize, GetScreenWidth() - 40);
+            } else {
+                answer = "Done";
+            }
+            input.clear();
+            scroll = 0;
+            size = MeasureTextEx(GetFontDefault(), answer.c_str(), fontSize, fontSize / 10);
+            maxYOffset = size.y - 70 + fontSize * 2;
+            std::cout << answer << std::endl;
+        }
+        
+        if (scroll > 0) {
+            scroll = 0;
+        } else if (maxYOffset < 0) {
+            scroll = 0;
+        } else if (scroll < -maxYOffset) {
+            scroll = -maxYOffset;
+        }
+        
+        
+
+        BeginDrawing();
+        ClearBackground(BLACK);
+
+        drawEye(GetScreenWidth() / 2 - 100, GetScreenHeight() / 2, closed);
+        drawEye(GetScreenWidth() / 2 + 100, GetScreenHeight() / 2, closed);
+
+        DrawText(input.c_str(), 20, GetScreenHeight() / 2 + 100, fontSize, WHITE);
+        BeginScissorMode(10, GetScreenHeight() / 2 + 125, GetScreenWidth() - 20, 70);
+        DrawText(answer.c_str(),  20, GetScreenHeight() / 2 + 150 + scroll, fontSize, YELLOW);
+        EndScissorMode();
+
+        EndDrawing();
+    }
+
+    CloseWindow();
+    return 0;
+}
+
