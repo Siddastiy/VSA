@@ -5,6 +5,8 @@
 #include "model.h"
 #include <iostream>
 #include <sstream>
+#include <future>
+#include <chrono>
 
 void drawEye(int x, int y, bool closed) {
     int eyeSize = 50;
@@ -56,11 +58,14 @@ int main() {
     float timer = 0;
     bool closed = false;
     std::string input;
+    std::string prevInput;
     std::string answer;
+    std::string text;
     float scroll = 0;
     int fontSize = 20;
     Vector2 size = MeasureTextEx(GetFontDefault(), answer.c_str(), fontSize, fontSize / 10);
     float maxYOffset = size.y - 70;
+    std::future<std::string> pending;
 
     while(!WindowShouldClose()) {
 
@@ -86,13 +91,18 @@ int main() {
         }
 
         if (IsKeyPressed(KEY_ENTER) && !input.empty()) {
-            if (runCommand(input) == false) {
-                answer = wrapText(askModel(input), fontSize, GetScreenWidth() - 40);
-            } else {
+            if (runCommand(input)) {
                 answer = "Done";
+                prevInput = input;
+                scroll = 0;
+                input.clear();
+            } else if (!pending.valid()) {
+                pending = std::async(std::launch::async, askModel, input);
+                answer = "Thinking...";
+                prevInput = input;
+                scroll = 0;
+                input.clear();
             }
-            input.clear();
-            scroll = 0;
             size = MeasureTextEx(GetFontDefault(), answer.c_str(), fontSize, fontSize / 10);
             maxYOffset = size.y - 70 + fontSize * 2;
             std::cout << answer << std::endl;
@@ -106,7 +116,13 @@ int main() {
             scroll = -maxYOffset;
         }
         
-        
+        if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            answer = wrapText(pending.get(), fontSize, GetScreenWidth() - 40);
+            scroll = 0;
+            size = MeasureTextEx(GetFontDefault(), answer.c_str(), fontSize, fontSize / 10);
+            maxYOffset = size.y - 70 + fontSize * 2;
+            std::cout << answer << std::endl;
+        }
 
         BeginDrawing();
         ClearBackground(BLACK);
